@@ -8,6 +8,7 @@
 {{- end }}
 {{- $ns := .Release.Namespace }}
 {{- $icns := .Values.networkPolicy.ingressControllerNamespace }}
+{{- if .Values.postgres.enabled }}
 # ---------------------------------------------------------------- banco: só aceita o backend e não inicia conexões
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -25,6 +26,7 @@ spec:
       ports:
         - { port: 5432 }
   egress: []                # o banco não precisa falar com ninguém
+{{- end }}
 ---
 # ---------------------------------------------------------------- backend: entrada (frontend e ingress) e saída (D11)
 apiVersion: networking.k8s.io/v1

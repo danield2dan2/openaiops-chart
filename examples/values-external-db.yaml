@@ -1,4 +1,4 @@
-# Banco EXTERNO (RDS/Aurora/Cloud SQL ou qualquer PostgreSQL 14+). Nenhum pod de banco é criado (2 pods: backend e frontend).
+# Banco EXTERNO (RDS/Aurora/Cloud SQL ou PostgreSQL 16+). Nenhum pod de banco é criado (2 pods: backend e frontend).
 #   1) Crie um banco e um usuário dedicados na instância (não use o usuário administrador):
 #        CREATE ROLE openaiops LOGIN PASSWORD '...';  CREATE DATABASE openaiops OWNER openaiops;
 #   2) Libere a porta 5432 do banco para os nodes do cluster.

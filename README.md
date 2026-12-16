@@ -97,7 +97,7 @@ navegador ─► https://aiops.x.com     navegador ─► localhost:3000 (fronte
 É o início rápido acima (com o Secret `aiops-secrets`; só em teste local vale `secrets.generateForTesting=true`). Se o cluster **não tem StorageClass padrão**, informe uma (senão o PVC fica `Pending`): `--set postgres.storage.storageClassName=gp3`.
 Arquivo pronto: [`examples/values-postgres-no-pod.yaml`](examples/values-postgres-no-pod.yaml).
 
-### B. Banco externo (RDS, Aurora, Cloud SQL ou qualquer PostgreSQL)
+### B. Banco externo (RDS, Aurora, Cloud SQL ou PostgreSQL 16+)
 ```bash
 kubectl -n aiops create secret generic aiops-db \
   --from-literal=DATABASE_URL='postgresql+psycopg://usuario:SENHA@HOST:5432/openaiops?sslmode=require'
@@ -107,7 +107,7 @@ helm install aiops openaiops/openaiops -n aiops \
   --set secrets.existingSecret=aiops-secrets \
   --set postgres.enabled=false --set externalDatabase.existingSecret=aiops-db ...
 ```
-Crie um banco e um usuário dedicados, libere a porta 5432 para os nodes e use `?sslmode=require`. Senha com caracteres especiais vai codificada em URL. O esquema é criado e atualizado pelo backend na subida, por migrações versionadas (Alembic): **faça um `pg_dump` antes de adotar um banco existente e antes de cada upgrade** (a rotina de backup do banco embutido não faz parte desta versão). Arquivo pronto: [`examples/values-external-db.yaml`](examples/values-external-db.yaml).
+Crie um banco e um usuário dedicados em um PostgreSQL 16+ (a mesma geração da imagem embutida, `pgvector/pgvector:pg16`, que já inclui a extensão pgvector prevista na arquitetura para a base de conhecimento), libere a porta 5432 para os nodes e use `?sslmode=require`. Senha com caracteres especiais vai codificada em URL. O esquema é criado e atualizado pelo backend na subida, por migrações versionadas (Alembic): **faça um `pg_dump` antes de adotar um banco existente e antes de cada upgrade** (a rotina de backup do banco embutido não faz parte desta versão). Arquivo pronto: [`examples/values-external-db.yaml`](examples/values-external-db.yaml).
 
 ### C. Domínio próprio com Ingress e HTTPS
 ```bash
@@ -153,7 +153,7 @@ Todos os valores estão comentados em [`values.yaml`](values.yaml). Resumo:
 ### Imagens
 | Valor | Padrão | Descrição |
 |---|---|---|
-| `image.backend.repository`, `image.frontend.repository` | *(obrigatório)* | Onde estão as imagens |
+| `image.backend.repository`, `image.frontend.repository` | `danielalmeida2019/openaiops-backend`, `danielalmeida2019/openaiops-frontend` | Onde estão as imagens (troque pelo seu registry se quiser) |
 | `image.*.tag` | `appVersion` do chart | Tag |
 | `image.*.digest`, `postgres.image.digest` | vazio | `sha256:...` (opcional); tem precedência sobre a tag |
 | `image.*.pullPolicy` | `IfNotPresent` | |
@@ -182,12 +182,16 @@ Variáveis aceitas em `backend.env` (todas opcionais):
 | `SESSION_IDLE_MINUTES` | `30` | Inatividade até a sessão expirar |
 | `ALERT_WORKERS` | `4` | Investigações automáticas simultâneas (1 a 8) |
 | `ALERT_RETENTION_DAYS` | `30` | Retenção do histórico de alertas |
+| `READY_DB_TIMEOUT_S` | `2` | Prazo (s) da consulta ao banco em `GET /api/ready` (1 a 30). Deve ser menor que o `timeoutSeconds` das sondas |
+| `BOOTSTRAP_TOKEN` | vazio | Token pedido na tela de setup do primeiro administrador (mínimo 16 caracteres). Vazio = o backend gera e imprime uma vez no log (`bootstrap_token`) |
+| `TRUSTED_PROXIES` | vazio | CIDRs (separados por vírgula) dos proxies confiáveis; só com eles o `X-Forwarded-For` vale como IP do cliente (redes do seu ingress/balanceador) |
 
 ### Frontend
 | Valor | Padrão | Descrição |
 |---|---|---|
 | `frontend.replicas` | `1` | |
 | `frontend.backendUrl` | Service do backend | Destino do proxy `/api` (sem Ingress) |
+| `frontend.trustForwardedFor` | `false` | `true` só com ingress/balanceador confiável na frente: o frontend repassa o `X-Forwarded-For` recebido ao backend |
 | `frontend.resources` | 50m/96Mi → 300m/256Mi | |
 
 ### Banco
@@ -196,6 +200,7 @@ Variáveis aceitas em `backend.env` (todas opcionais):
 | `postgres.enabled` | `true` | `false` = banco externo |
 | `postgres.image.*` | `pgvector/pgvector:pg16` | Em cluster sem acesso ao Docker Hub, espelhe a imagem e ajuste |
 | `postgres.storage.size` / `storageClassName` | `10Gi` / padrão do cluster | |
+| `postgres.resources` | 100m/256Mi → 1 CPU/1Gi | |
 | `postgres.user`, `postgres.database` | `openaiops` | |
 | `postgres.password` | *(obrigatório com banco embutido)* | Exigida, a menos que `secrets.existingSecret` (ou `generateForTesting`, só local) |
 | `externalDatabase.existingSecret` ou `.url` | vazio | Com `postgres.enabled=false` |
@@ -215,7 +220,7 @@ Variáveis aceitas em `backend.env` (todas opcionais):
 | `secrets.existingSecret` | vazio | **Recomendado.** Seu Secret (External Secrets, Sealed Secrets...) com `SECRET_KEY` e, com banco embutido, `POSTGRES_PASSWORD` e `DATABASE_URL` |
 | `secrets.secretKey` | vazio | Alternativa: chave-mestra explícita (`openssl rand -base64 48`) |
 | `secrets.generateForTesting` | `false` | **Só uso local**: gera a chave na renderização. Não serve para GitOps nem upgrade |
-| `rbac.readOnly` | `false` | ClusterRole **somente leitura** (sem `secrets`) para investigar o próprio cluster |
+| `rbac.readOnly` | `false` | ClusterRole **somente leitura** (sem `secrets`) para investigar o próprio cluster. Só é criado junto com o ServiceAccount do chart (`serviceAccount.create=true`, o padrão) |
 | `rbac.readRules` | lista de leitura | Regras do ClusterRole (`get`, `list`, `watch`). É a mesma lista do botão "Gerar acesso"; inclui os tipos lidos pela **Topologia** (Ingress, HPA, Jobs, CronJobs, PVC, PV, Endpoints, EndpointSlices, NetworkPolicy) |
 | `serviceAccount.create`, `.annotations` | `true`, `{}` | Anotações úteis para IRSA/Workload Identity |
 | `networkPolicy.enabled` | `false` | Entrada e saída do backend e do frontend; isola o banco (exige CNI com suporte). Veja [Rede](#rede-networkpolicy) |
@@ -379,11 +384,11 @@ Para automatizar os passos 1 e 2 a cada push, existe a ação [`helm/chart-relea
 ```bash
 helm package .
 echo $GITHUB_TOKEN | helm registry login ghcr.io -u danield2dan2 --password-stdin
-helm push openaiops-0.3.0.tgz oci://ghcr.io/danield2dan2/charts
+helm push openaiops-0.6.1.tgz oci://ghcr.io/danield2dan2/charts
 ```
 Quem for usar (não precisa de `helm repo add`):
 ```bash
-helm install aiops oci://ghcr.io/danield2dan2/charts/openaiops --version 0.3.0 -n aiops --create-namespace -f meus-valores.yaml
+helm install aiops oci://ghcr.io/danield2dan2/charts/openaiops --version 0.6.1 -n aiops --create-namespace -f meus-valores.yaml
 ```
 Deixe o pacote **público** em *Package settings* para quem não tem login.
 

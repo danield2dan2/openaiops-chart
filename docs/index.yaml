@@ -3,7 +3,30 @@ entries:
   openaiops:
   - apiVersion: v2
     appVersion: 0.6.0
-    created: "2026-12-15T16:38:17.075594544-03:00"
+    created: "2026-12-15T22:13:31.6955377-03:00"
+    description: OpenAIOps - plataforma local-first de AIOps (agente de IA que investiga
+      incidentes de Kubernetes). Backend FastAPI, frontend Next.js e Postgres opcional.
+    digest: 0bb1bfc9acbb564332f2f0ea53adc0484dc4fa592f620850575b22a6eb552113
+    home: https://github.com/danield2dan2/openaiops-chart
+    keywords:
+    - aiops
+    - sre
+    - kubernetes
+    - incident-response
+    - llm
+    - observability
+    maintainers:
+    - name: danield2dan2
+    name: openaiops
+    sources:
+    - https://github.com/danield2dan2/openaiops
+    type: application
+    urls:
+    - https://danield2dan2.github.io/openaiops-chart/openaiops-0.6.1.tgz
+    version: 0.6.1
+  - apiVersion: v2
+    appVersion: 0.6.0
+    created: "2026-12-15T22:13:31.6929889-03:00"
     description: OpenAIOps - plataforma local-first de AIOps (agente de IA que investiga
       incidentes de Kubernetes). Backend FastAPI, frontend Next.js e Postgres opcional.
     digest: c1bd5abc96204a7cd36de57283afbc53014f48bed9ea1af890324693de69f7c7
@@ -21,7 +44,7 @@ entries:
     version: 0.6.0
   - apiVersion: v2
     appVersion: 0.3.1
-    created: "2026-12-15T16:38:17.067618246-03:00"
+    created: "2026-12-15T22:13:31.6839093-03:00"
     description: OpenAIOps - plataforma local-first de AIOps (agente de IA que investiga
       incidentes de Kubernetes). Backend FastAPI, frontend Next.js e Postgres opcional.
     digest: b824e0c6c5d8bfbe55bfa85e02185dab90c475a34caea7f344a40377d3157d60
@@ -39,7 +62,7 @@ entries:
     version: 0.3.1
   - apiVersion: v2
     appVersion: 0.3.0
-    created: "2026-12-15T16:38:17.062044506-03:00"
+    created: "2026-12-15T22:13:31.6778604-03:00"
     description: OpenAIOps - plataforma local-first de AIOps (agente de IA que investiga
       incidentes de Kubernetes). Backend FastAPI, frontend Next.js e Postgres opcional.
     digest: 0a20e25b9554cf0aeabc825462b527ec22a1f593d68ba26a43050c7f7621882f
@@ -55,4 +78,4 @@ entries:
     urls:
     - https://danield2dan2.github.io/openaiops-chart/openaiops-0.3.0.tgz
     version: 0.3.0
-generated: "2026-12-15T16:38:17.055176581-03:00"
+generated: "2026-12-15T22:13:31.6590171-03:00"

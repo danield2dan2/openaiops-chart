@@ -23,7 +23,7 @@ GUARDE a chave-mestra (sem ela, os segredos guardados ficam ilegíveis){{ if .Va
 
 {{- if .Release.IsUpgrade }}
 
-Atualizando de uma versão anterior a 0.5.0 (MUDANÇA INCOMPATÍVEL, veja o README, seção "Atualizando"): guarde a chave atual e use
+Atualizando de uma versão anterior a 0.5.0 (MUDANÇA INCOMPATÍVEL, veja o README, seção "Atualizar e desinstalar"): guarde a chave atual e use
 --reset-then-reuse-values --set secrets.existingSecret=<Secret existente>; sem isso o upgrade FALHA de propósito.
 {{- end }}
 {{- if not .Values.postgres.enabled }}
