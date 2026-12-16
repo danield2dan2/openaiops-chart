@@ -352,54 +352,7 @@ Passo a passo completo por provedor, diagnóstico e o roteiro de aceite manual: 
 
 ---
 
-## 7. Publicar este chart no seu GitHub
-
-Há dois jeitos de oferecer o chart a quem for instalar.
-
-### Opção 1: repositório Helm no GitHub Pages (`helm repo add`)
-O repositório `https://github.com/danield2dan2/openaiops-chart` guarda o código do chart na raiz e o repositório Helm (pacote + índice) na pasta `docs/`, que o GitHub Pages serve.
-
-**Uma vez:** crie o repositório `openaiops-chart` no GitHub, suba o conteúdo desta pasta e ative o Pages em *Settings → Pages → Branch: `main`, pasta `/docs`*. O endereço fica `https://danield2dan2.github.io/openaiops-chart` — a raiz mostra uma página de apresentação (`docs/index.html`) com instruções de instalação e links; o Helm ignora esse arquivo.
-
-**A cada versão nova:**
-```bash
-# 1) aumente version (e appVersion) em Chart.yaml, depois empacote para docs/
-helm package . -d docs
-# 2) atualize o índice mantendo as versões antigas
-helm repo index docs --url https://danield2dan2.github.io/openaiops-chart --merge docs/index.yaml
-# 3) git add docs && git commit && git push
-```
-(Na primeira versão não existe `docs/index.yaml`: rode o `helm repo index` sem o `--merge`.)
-
-**Quem for usar:**
-```bash
-helm repo add openaiops https://danield2dan2.github.io/openaiops-chart
-helm repo update
-helm search repo openaiops            # confira a versão
-helm install aiops openaiops/openaiops -n aiops --create-namespace -f meus-valores.yaml
-```
-Para automatizar os passos 1 e 2 a cada push, existe a ação [`helm/chart-releaser-action`](https://github.com/helm/chart-releaser-action).
-
-### Opção 2: OCI no GitHub Container Registry (sem Pages)
-```bash
-helm package .
-echo $GITHUB_TOKEN | helm registry login ghcr.io -u danield2dan2 --password-stdin
-helm push openaiops-0.6.2.tgz oci://ghcr.io/danield2dan2/charts
-```
-Quem for usar (não precisa de `helm repo add`):
-```bash
-helm install aiops oci://ghcr.io/danield2dan2/charts/openaiops --version 0.6.2 -n aiops --create-namespace -f meus-valores.yaml
-```
-Deixe o pacote **público** em *Package settings* para quem não tem login.
-
-### Antes de publicar
-- Confirme que o repositório se chama `openaiops-chart` (se tiver outro nome, ajuste a URL do Pages no README e no `helm repo index`).
-- As imagens públicas já estão no Docker Hub (`danielalmeida2019/openaiops-backend` e `openaiops-frontend`, tags `0.6.0` e `latest`) e são o padrão em `values.yaml`.
-- Defina uma licença (arquivo `LICENSE`) e confira que nenhum dado seu ou da sua empresa ficou nos exemplos.
-
----
-
-## 8. Solução de problemas
+## 7. Solução de problemas
 
 | Sintoma | Causa provável | O que fazer |
 |---|---|---|
@@ -419,31 +372,9 @@ Deixe o pacote **público** em *Package settings* para quem não tem login.
 | Pod reiniciando por falha de migração | Uma migração falhou (o processo sai de propósito) | Veja o log (nome da revisão, sem segredos); restaure o `pg_dump` se necessário |
 | Backend não alcança LLM/Prometheus/banco com `networkPolicy.enabled` | Destino privado fora do `open-internet`, ou em `strict` sem estar na lista | Inclua o CIDR em `networkPolicy.egress.allow` |
 
-## Verificar o chart localmente
-Sem cluster (só `helm lint` e `helm template`). Troque `r/b` e `r/f` pelos seus repositórios; o resto são valores de exemplo:
-```bash
-B="--set image.backend.repository=r/b --set image.frontend.repository=r/f"
-K="--set secrets.secretKey=K --set postgres.password=P"
-helm lint . $B $K
-for f in examples/*.yaml; do helm lint . -f "$f" $B; helm template t . -f "$f" $B >/dev/null; done
-helm template t . $B 2>&1 | head -1                                   # sem chave: falha com mensagem clara
-helm template t . $B $K > a.yaml; helm template t . $B $K > b.yaml; diff a.yaml b.yaml && echo "determinístico"
-helm template t . $B $K --set backend.replicas=2                      # deve falhar
-helm template t . $B $K --set postgres.image.digest=sha256:abc | grep pgvector   # usa o digest, não a tag
-helm template t . $B $K --set networkPolicy.enabled=true --set networkPolicy.ingressControllerNamespace=ingress-nginx
-helm template t . $B $K --set networkPolicy.enabled=true --set networkPolicy.egress.mode=strict
-```
-
 ## Limites
 - **Backend em 1 réplica** (`Recreate`): o semáforo e o cache da topologia, o dispatcher do Slack, o atraso de login e a fila de alertas guardam estado em memória. `backend.replicas` maior que 1 **faz a renderização falhar**; o valor continua existindo para ser liberado quando houver estado compartilhado. O frontend não tem estado e pode ter mais réplicas.
 - **Sem rotina de backup** do Postgres embutido nesta versão: faça `pg_dump` antes de adotar um banco existente e de cada upgrade.
 - O Ingress só encaminha `/api` ao backend; a documentação interativa da API e o resto ficam fora.
 - Atrás de proxy, o backend vê o IP do proxy: o limite de iniciações de SSO (30 por minuto) é compartilhado.
 - Recursos padrão: backend 100m/192Mi (limite 1 CPU/512Mi), frontend 50m/96Mi (300m/256Mi), Postgres 100m/256Mi (1 CPU/1Gi).
-
-## O que foi verificado
-- `helm lint` e `helm template` nos cenários: Postgres em pod, banco externo (Secret e URL), Ingress com TLS, Ingress de hooks, NetworkPolicy, Secret próprio e as falhas intencionais de valores obrigatórios.
-- Instalação real em um cluster EKS de desenvolvimento (Postgres em pod, acesso por port-forward) e atualização por `helm upgrade`.
-- Imagens executadas com as restrições do chart (não-root, filesystem somente leitura) contra um Postgres 16 real: criação do administrador, login, hook e alertas.
-
-**Não verificado:** Ingress e domínio reais (só renderização de `helm template`), conversa longa do chat atravessando o proxy do frontend, SSO com um provedor real, OAuth das integrações com GitHub, Bitbucket e Slack reais (só provedor falso; roteiro de aceite pendente), o acesso do pod a bancos gerenciados e à internet (modelos de IA, Datadog, Slack) e a imagem do Postgres puxada do Docker Hub em clusters restritos.
