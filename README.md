@@ -57,20 +57,11 @@ Não gosta de `--set`? Use um arquivo de valores: há exemplos prontos em [`exam
 
 Há duas imagens, `openaiops-backend` e `openaiops-frontend`. Elas precisam estar em um registry que o cluster alcance. Por padrão o chart usa as imagens públicas do Docker Hub, `danielalmeida2019/openaiops-backend` e `danielalmeida2019/openaiops-frontend`, e `image.*.tag` é o `appVersion` do chart. Para usar o seu registry, informe `image.*.repository`.
 
-Construir e publicar no seu registry (na raiz do código do OpenAIOps):
-
-```bash
-docker build -t REGISTRY/openaiops-backend:0.6.0  ./backend
-docker build -t REGISTRY/openaiops-frontend:0.6.0 ./frontend
-docker push REGISTRY/openaiops-backend:0.6.0
-docker push REGISTRY/openaiops-frontend:0.6.0
-```
-
 - **Uma imagem só para todos os ambientes.** O navegador chama `/api` no mesmo endereço em que abriu a página; ninguém precisa reconstruir a imagem para trocar de domínio.
 - **Registry privado:** crie um Secret `docker-registry` no namespace e informe em `imagePullSecrets`.
 - **Um único repositório** (por exemplo um registry de nuvem): backend e frontend podem dividi-lo, com tags diferentes: `image.backend.tag=backend-0.6.0`, `image.frontend.tag=frontend-0.6.0`.
-- **Fixar por digest (opcional, nunca obrigatório):** `image.backend.digest=sha256:...`, `image.frontend.digest=sha256:...` e `postgres.image.digest=sha256:...` têm precedência sobre a tag. Descubra o digest de uma imagem publicada com `docker buildx imagetools inspect REGISTRY/openaiops-backend:0.6.0`. Os Dockerfiles aceitam `--build-arg PYTHON_IMAGE=python:3.12-slim@sha256:...` e `--build-arg NODE_IMAGE=node:22-alpine@sha256:...` para fixar também as imagens base.
-- Só se a API ficar num endereço **diferente** do frontend (não recomendado) existe `--build-arg NEXT_PUBLIC_API_URL=https://api.exemplo.com` no build do frontend. Isso exige `backend.corsOrigins` e uma imagem própria.
+- **Fixar por digest (opcional, nunca obrigatório):** `image.backend.digest=sha256:...`, `image.frontend.digest=sha256:...` e `postgres.image.digest=sha256:...` têm precedência sobre a tag. Descubra o digest de uma imagem publicada com `docker buildx imagetools inspect REGISTRY/openaiops-backend:0.6.0`.
+- Só se a API ficar num endereço **diferente** do frontend (não recomendado) será preciso uma imagem própria do frontend apontando para ela e `backend.corsOrigins` configurado.
 
 ---
 

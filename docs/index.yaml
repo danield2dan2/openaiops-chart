@@ -3,7 +3,31 @@ entries:
   openaiops:
   - apiVersion: v2
     appVersion: 0.6.0
-    created: "2026-12-15T22:36:08.6683467-03:00"
+    created: "2026-12-15T22:40:00.125496-03:00"
+    description: OpenAIOps - plataforma local-first de AIOps (agente de IA que investiga
+      incidentes de Kubernetes). Backend FastAPI, frontend Next.js e Postgres opcional.
+    digest: 2edcdbcfef27c9b8ee4fa1e5fdb285542bd210d49c31704de7df12fb529280dc
+    home: https://github.com/danield2dan2/openaiops-chart
+    icon: https://danield2dan2.github.io/openaiops-chart/icon.svg
+    keywords:
+    - aiops
+    - sre
+    - kubernetes
+    - incident-response
+    - llm
+    - observability
+    maintainers:
+    - name: danield2dan2
+    name: openaiops
+    sources:
+    - https://github.com/danield2dan2/openaiops
+    type: application
+    urls:
+    - https://danield2dan2.github.io/openaiops-chart/openaiops-0.6.4.tgz
+    version: 0.6.4
+  - apiVersion: v2
+    appVersion: 0.6.0
+    created: "2026-12-15T22:40:00.125496-03:00"
     description: OpenAIOps - plataforma local-first de AIOps (agente de IA que investiga
       incidentes de Kubernetes). Backend FastAPI, frontend Next.js e Postgres opcional.
     digest: 4df2dda189e8c2493f31a255ec09e75ed962a9a17a58a2bfc686a917c7860b16
@@ -27,7 +51,7 @@ entries:
     version: 0.6.3
   - apiVersion: v2
     appVersion: 0.6.0
-    created: "2026-12-15T22:36:08.6661885-03:00"
+    created: "2026-12-15T22:40:00.125496-03:00"
     description: OpenAIOps - plataforma local-first de AIOps (agente de IA que investiga
       incidentes de Kubernetes). Backend FastAPI, frontend Next.js e Postgres opcional.
     digest: d450ff1a34529818f608d1ef87b8b4fe5aa9fa2d46d027c239d5a03112c730d3
@@ -51,7 +75,7 @@ entries:
     version: 0.6.2
   - apiVersion: v2
     appVersion: 0.6.0
-    created: "2026-12-15T22:36:08.664678-03:00"
+    created: "2026-12-15T22:40:00.125496-03:00"
     description: OpenAIOps - plataforma local-first de AIOps (agente de IA que investiga
       incidentes de Kubernetes). Backend FastAPI, frontend Next.js e Postgres opcional.
     digest: 0bb1bfc9acbb564332f2f0ea53adc0484dc4fa592f620850575b22a6eb552113
@@ -74,7 +98,7 @@ entries:
     version: 0.6.1
   - apiVersion: v2
     appVersion: 0.6.0
-    created: "2026-12-15T22:36:08.664678-03:00"
+    created: "2026-12-15T22:40:00.122293-03:00"
     description: OpenAIOps - plataforma local-first de AIOps (agente de IA que investiga
       incidentes de Kubernetes). Backend FastAPI, frontend Next.js e Postgres opcional.
     digest: c1bd5abc96204a7cd36de57283afbc53014f48bed9ea1af890324693de69f7c7
@@ -92,7 +116,7 @@ entries:
     version: 0.6.0
   - apiVersion: v2
     appVersion: 0.3.1
-    created: "2026-12-15T22:36:08.6631556-03:00"
+    created: "2026-12-15T22:40:00.122293-03:00"
     description: OpenAIOps - plataforma local-first de AIOps (agente de IA que investiga
       incidentes de Kubernetes). Backend FastAPI, frontend Next.js e Postgres opcional.
     digest: b824e0c6c5d8bfbe55bfa85e02185dab90c475a34caea7f344a40377d3157d60
@@ -110,7 +134,7 @@ entries:
     version: 0.3.1
   - apiVersion: v2
     appVersion: 0.3.0
-    created: "2026-12-15T22:36:08.662133-03:00"
+    created: "2026-12-15T22:40:00.120214-03:00"
     description: OpenAIOps - plataforma local-first de AIOps (agente de IA que investiga
       incidentes de Kubernetes). Backend FastAPI, frontend Next.js e Postgres opcional.
     digest: 0a20e25b9554cf0aeabc825462b527ec22a1f593d68ba26a43050c7f7621882f
@@ -126,4 +150,4 @@ entries:
     urls:
     - https://danield2dan2.github.io/openaiops-chart/openaiops-0.3.0.tgz
     version: 0.3.0
-generated: "2026-12-15T22:36:08.6610748-03:00"
+generated: "2026-12-15T22:40:00.1152113-03:00"
