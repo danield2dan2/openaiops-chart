@@ -1,0 +1,27 @@
+# Isolamento de rede (exige CNI com suporte: Calico, Cilium...). Saída do backend no modo padrão `open-internet`:
+# internet pública liberada; faixas privadas (RFC 1918, CGNAT, fc00::/7), link-local e metadados de nuvem BLOQUEADOS.
+#   helm install aiops openaiops/openaiops -n aiops -f values-network-policy.yaml
+# Destinos privados (LLM local, Prometheus interno, banco externo) precisam estar em networkPolicy.egress.allow.
+
+image:
+  backend:  { repository: danielalmeida2019/openaiops-backend }
+  frontend: { repository: danielalmeida2019/openaiops-frontend }
+
+secrets:
+  existingSecret: aiops-secrets
+
+rbac:
+  readOnly: true
+
+networkPolicy:
+  enabled: true
+  ingressControllerNamespace: ingress-nginx     # namespace do SEU ingress controller
+  egress:
+    mode: open-internet                         # ou strict (só DNS, banco, API do cluster e egress.allow)
+    # dns:
+    #   cidrs: ["169.254.20.10/32"]               # com NodeLocal DNSCache: sem isto a resolução de nomes falha (169.254.0.0/16 é excluída)
+    clusterApi:
+      cidrs: ["10.0.12.34/32"]                  # obrigatório com rbac.readOnly: IP do API server (kubectl get endpoints kubernetes -n default)
+    allow:                                      # destinos privados autorizados
+      - { cidr: 10.9.0.5/32, ports: [11434] }   # exemplo: Ollama interno
+    extraExcept: []                             # pod/service CIDR com faixa pública, se houver

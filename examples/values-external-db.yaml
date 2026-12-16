@@ -1,0 +1,27 @@
+# Banco EXTERNO (RDS/Aurora/Cloud SQL ou qualquer PostgreSQL 14+). Nenhum pod de banco é criado (2 pods: backend e frontend).
+#   1) Crie um banco e um usuário dedicados na instância (não use o usuário administrador):
+#        CREATE ROLE openaiops LOGIN PASSWORD '...';  CREATE DATABASE openaiops OWNER openaiops;
+#   2) Libere a porta 5432 do banco para os nodes do cluster.
+#   3) Crie o Secret com a URL (senha com caracteres especiais precisa ir codificada em URL):
+#        kubectl create namespace aiops
+#        kubectl -n aiops create secret generic aiops-db \
+#          --from-literal=DATABASE_URL='postgresql+psycopg://openaiops:SENHA@HOST:5432/openaiops?sslmode=require'
+#   4) Crie o Secret da chave-mestra (o chart NÃO gera mais a chave; guarde a SECRET_KEY em local seguro):
+#        kubectl -n aiops create secret generic aiops-secrets --from-literal=SECRET_KEY="$(openssl rand -base64 48)"
+#   5) helm install aiops openaiops/openaiops -n aiops -f values-external-db.yaml
+
+image:
+  backend:  { repository: danielalmeida2019/openaiops-backend }
+  frontend: { repository: danielalmeida2019/openaiops-frontend }
+
+secrets:
+  existingSecret: aiops-secrets   # Secret com SECRET_KEY (obrigatório)
+
+postgres:
+  enabled: false
+
+externalDatabase:
+  existingSecret: aiops-db    # Secret com a chave DATABASE_URL
+
+rbac:
+  readOnly: true

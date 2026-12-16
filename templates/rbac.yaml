@@ -1,0 +1,23 @@
+{{- if and .Values.rbac.readOnly .Values.serviceAccount.create }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "openaiops.fullname" . }}-read
+  labels: {{- include "openaiops.labels" . | nindent 4 }}
+rules:
+  {{- toYaml .Values.rbac.readRules | nindent 2 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "openaiops.fullname" . }}-read
+  labels: {{- include "openaiops.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "openaiops.fullname" . }}-read
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "openaiops.fullname" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

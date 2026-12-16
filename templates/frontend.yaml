@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "openaiops.fullname" . }}-frontend
+  labels: {{- include "openaiops.labels" . | nindent 4 }}
+    app.kubernetes.io/component: frontend
+spec:
+  replicas: {{ .Values.frontend.replicas }}
+  selector:
+    matchLabels: {{- include "openaiops.selector" (dict "ctx" . "component" "frontend") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "openaiops.selector" (dict "ctx" . "component" "frontend") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000          # usuário "node" da imagem
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: frontend
+          image: {{ include "openaiops.image" (dict "img" .Values.image.frontend "appVersion" .Chart.AppVersion) }}
+          imagePullPolicy: {{ .Values.image.frontend.pullPolicy }}
+          env:
+            # Para onde o frontend repassa /api quando não há Ingress separando o caminho. Lido em runtime (a imagem é genérica).
+            - name: BACKEND_URL
+              value: {{ .Values.frontend.backendUrl | default (printf "http://%s-backend:8000" (include "openaiops.fullname" .)) | quote }}
+            {{- if .Values.frontend.trustForwardedFor }}
+            # O frontend repassa o X-Forwarded-For recebido (só ligue se há um balanceador/ingress confiável na frente dele).
+            - { name: TRUST_FORWARDED_FOR, value: "true" }
+            {{- end }}
+          ports:
+            - { name: http, containerPort: 3000 }
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources: {{- toYaml .Values.frontend.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: cache, mountPath: /app/.next/cache }
+      volumes:
+        - { name: tmp, emptyDir: { sizeLimit: 64Mi } }
+        - { name: cache, emptyDir: { sizeLimit: 128Mi } }
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "openaiops.fullname" . }}-frontend
+  labels: {{- include "openaiops.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "openaiops.selector" (dict "ctx" . "component" "frontend") | nindent 4 }}
+  ports:
+    - { name: http, port: 3000, targetPort: http }

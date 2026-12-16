@@ -1,0 +1,16 @@
+# Imagens fixadas por digest (OPCIONAL: nunca é obrigatório; sem digest vale a tag). O digest tem precedência sobre a tag.
+# Descubra o digest:  docker buildx imagetools inspect REGISTRY/openaiops-backend:0.5.0
+image:
+  backend:
+    repository: danielalmeida2019/openaiops-backend
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000   # troque pelo digest real
+  frontend:
+    repository: danielalmeida2019/openaiops-frontend
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+
+secrets:
+  existingSecret: aiops-secrets
+
+postgres:
+  image:
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000   # pgvector/pgvector:pg16 (digest real do SEU espelho)

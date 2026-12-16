@@ -1,0 +1,28 @@
+# Acesso por domínio próprio, com Ingress e HTTPS. Uma URL só: "/" vai ao frontend e "/api" ao backend (sem CORS).
+# Cada ambiente define o SEU host; as imagens são as mesmas em todos. O DNS do host precisa apontar para o seu Ingress.
+#   Antes, crie o Secret aiops-secrets com SECRET_KEY, POSTGRES_PASSWORD e DATABASE_URL (veja values-postgres-no-pod.yaml).
+#   helm install aiops openaiops/openaiops -n aiops --create-namespace -f values-ingress-tls.yaml
+
+image:
+  backend:  { repository: danielalmeida2019/openaiops-backend }
+  frontend: { repository: danielalmeida2019/openaiops-frontend }
+
+secrets:
+  existingSecret: aiops-secrets   # obrigatório (ou secrets.secretKey + postgres.password)
+
+ingress:
+  enabled: true
+  className: nginx                 # a classe que JÁ existe no seu cluster (reaproveita o mesmo balanceador)
+  host: aiops.exemplo.com
+  tls:
+    enabled: true
+    secretName: aiops-tls          # Secret TLS existente (ou emitido pelo seu cert-manager)
+  annotations:                     # o chat do agente responde em stream: timeouts longos evitam cortar a conversa (nomes do ingress-nginx)
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+
+# Se o HTTPS termina no balanceador (e não no Ingress), deixe ingress.tls.enabled=false e force:
+# backend:
+#   secureCookies: true
+#   publicUrl: https://aiops.exemplo.com

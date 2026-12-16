@@ -1,0 +1,48 @@
+OpenAIOps instalado como "{{ .Release.Name }}" em {{ .Release.Namespace }}.
+
+Sem ingress, acesse por port-forward do frontend (ele repassa /api ao backend; um port-forward só):
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "openaiops.fullname" . }}-frontend 3000:3000
+Se usar outra porta local, defina backend.publicUrl (http://localhost:<porta>) para o SSO.
+
+Primeiro acesso: crie o administrador na tela inicial (a rota de setup fecha depois do primeiro usuário).
+A tela pede o TOKEN DE CONFIGURAÇÃO INICIAL. Ele é impresso UMA vez no log do backend na primeira subida (procure "bootstrap_token"):
+  kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "openaiops.fullname" . }}-backend | grep -i bootstrap
+Para definir o seu próprio (mínimo de 16 caracteres), use backend.env.BOOTSTRAP_TOKEN. Depois do primeiro administrador o token deixa de valer.
+
+Atrás de ingress/balanceador? Informe as redes dos proxies confiáveis em backend.env.TRUSTED_PROXIES (CIDR separados por vírgula) e, se o
+frontend também fica atrás de um balanceador, frontend.trustForwardedFor=true. Sem isso o limitador de login vê o IP do proxy.
+
+{{- if and .Values.secrets.generateForTesting (not .Values.secrets.existingSecret) (not .Values.secrets.secretKey) }}
+ATENÇÃO (secrets.generateForTesting=true): a chave-mestra foi GERADA na renderização. Isto é SÓ PARA USO LOCAL e NÃO serve para
+GitOps (Argo CD, Flux, `helm template`), onde cada renderização geraria uma chave diferente e tornaria ilegíveis os segredos já
+guardados. Para um ambiente de verdade use secrets.existingSecret (ou secrets.secretKey). Anote a chave gerada agora:
+  kubectl -n {{ .Release.Namespace }} get secret {{ include "openaiops.secretName" . }} -o jsonpath='{.data.SECRET_KEY}' | base64 -d
+{{- else }}
+GUARDE a chave-mestra (sem ela, os segredos guardados ficam ilegíveis){{ if .Values.secrets.existingSecret }}; ela vem do Secret "{{ .Values.secrets.existingSecret }}" (chave SECRET_KEY){{ end }}.
+{{- end }}
+
+{{- if .Release.IsUpgrade }}
+
+Atualizando de uma versão anterior a 0.5.0 (MUDANÇA INCOMPATÍVEL, veja o README, seção "Atualizando"): guarde a chave atual e use
+--reset-then-reuse-values --set secrets.existingSecret=<Secret existente>; sem isso o upgrade FALHA de propósito.
+{{- end }}
+{{- if not .Values.postgres.enabled }}
+
+Banco externo: o backend precisa alcançar {{ if .Values.networkPolicy.enabled }}(com networkPolicy.enabled) o destino listado em networkPolicy.egress.allow{{ else }}o banco pela rede do cluster{{ end }}.
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+{{- if not .Values.networkPolicy.ingressControllerNamespace }}
+
+ATENÇÃO: networkPolicy.enabled=true sem networkPolicy.ingressControllerNamespace: o ingress controller NÃO alcançará o backend nem o frontend.
+{{- end }}
+
+NetworkPolicy de saída do backend no modo "{{ .Values.networkPolicy.egress.mode }}": {{ if eq .Values.networkPolicy.egress.mode "strict" }}só DNS, banco, API do cluster e networkPolicy.egress.allow (por CIDR).{{ else }}internet pública em QUALQUER porta (TCP/UDP), SEM faixas privadas nem metadados de nuvem; restrinja com networkPolicy.egress.mode=strict e portas em networkPolicy.egress.allow, ou exclua faixas públicas internas em networkPolicy.egress.extraExcept. Destinos privados (LLM local, Prometheus, banco externo) entram em networkPolicy.egress.allow. Com NodeLocal DNSCache informe networkPolicy.egress.dns.cidrs (169.254.20.10/32), senão a resolução de nomes falha.{{ end }}
+{{- end }}
+{{- if .Values.ingress.hooks.enabled }}
+
+Hooks de alertas expostos em {{ .Values.ingress.hooks.host }} (somente /api/hooks).
+{{- if not .Values.ingress.hooks.annotations }}
+ATENÇÃO: sem ingress.hooks.annotations o endereço fica aberto à internet, protegido só pelo segredo de cada hook. Restrinja por IP e
+limite taxa e tamanho de corpo no SEU ingress controller (veja o README, seção "Receber alertas").
+{{- end }}
+{{- end }}

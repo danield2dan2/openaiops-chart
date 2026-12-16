@@ -1,0 +1,198 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $mode := .Values.networkPolicy.egress.mode | default "open-internet" }}
+{{- if not (has $mode (list "open-internet" "strict")) }}
+{{- fail (printf "networkPolicy.egress.mode inválido: %q (use open-internet ou strict)" $mode) }}
+{{- end }}
+{{- if and .Values.rbac.readOnly (not .Values.networkPolicy.egress.clusterApi.cidrs) }}
+{{- fail "com rbac.readOnly=true e networkPolicy.enabled=true informe networkPolicy.egress.clusterApi.cidrs (IP do API server, geralmente privado e por isso fora do open-internet). Descubra com: kubectl get endpoints kubernetes -n default" }}
+{{- end }}
+{{- $ns := .Release.Namespace }}
+{{- $icns := .Values.networkPolicy.ingressControllerNamespace }}
+# ---------------------------------------------------------------- banco: só aceita o backend e não inicia conexões
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "openaiops.fullname" . }}-postgres
+  labels: {{- include "openaiops.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "openaiops.selector" (dict "ctx" . "component" "postgres") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {{- include "openaiops.selector" (dict "ctx" . "component" "backend") | nindent 16 }}
+      ports:
+        - { port: 5432 }
+  egress: []                # o banco não precisa falar com ninguém
+---
+# ---------------------------------------------------------------- backend: entrada (frontend e ingress) e saída (D11)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "openaiops.fullname" . }}-backend
+  labels: {{- include "openaiops.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "openaiops.selector" (dict "ctx" . "component" "backend") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:      # o próprio release (o frontend repassa /api)
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Release.Name | quote }}
+        {{- if $icns }}
+        - namespaceSelector:  # ingress controller (inclui o ingress de hooks)
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $icns | quote }}
+        {{- end }}
+        {{- with .Values.networkPolicy.ingress.extraFrom }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      ports:
+        - { port: 8000 }
+  egress:
+    # DNS
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.egress.dns.namespace | quote }}
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    {{- with .Values.networkPolicy.egress.dns.cidrs }}
+    # DNS em IP de nó/link-local (NodeLocal DNSCache, ex.: 169.254.20.10/32): fora do namespace do DNS e dentro de 169.254.0.0/16
+    - to:
+        {{- range . }}
+        - ipBlock: { cidr: {{ . | quote }} }
+        {{- end }}
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    {{- end }}
+    {{- if .Values.postgres.enabled }}
+    # banco embutido
+    - to:
+        - podSelector:
+            matchLabels: {{- include "openaiops.selector" (dict "ctx" . "component" "postgres") | nindent 16 }}
+      ports:
+        - { port: 5432 }
+    {{- end }}
+    {{- if .Values.networkPolicy.egress.clusterApi.cidrs }}
+    # API do cluster (modo in-cluster)
+    - to:
+        {{- range .Values.networkPolicy.egress.clusterApi.cidrs }}
+        - ipBlock: { cidr: {{ . | quote }} }
+        {{- end }}
+      ports:
+        {{- range .Values.networkPolicy.egress.clusterApi.ports }}
+        - { port: {{ . }}, protocol: TCP }
+        {{- end }}
+    {{- end }}
+    {{- range .Values.networkPolicy.egress.allow }}
+    # destino adicional por CIDR
+    - to:
+        - ipBlock:
+            cidr: {{ .cidr | quote }}
+            {{- with .except }}
+            except: {{- toYaml . | nindent 14 }}
+            {{- end }}
+      {{- if .ports }}
+      ports:
+        {{- range .ports }}
+        {{- if kindIs "map" . }}
+        - { port: {{ .port }}, protocol: {{ .protocol | default "TCP" }} }
+        {{- else }}
+        - { port: {{ . }}, protocol: TCP }
+        {{- end }}
+        {{- end }}
+      {{- end }}
+    {{- end }}
+    {{- if eq $mode "open-internet" }}
+    # internet pública: tudo MENOS faixas privadas, CGNAT, link-local e metadados de nuvem (169.254.169.254 está em 169.254.0.0/16)
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+              - 168.63.129.16/32   # WireServer do Azure (IP público)
+              - 192.0.0.0/24
+              - 198.18.0.0/15
+              - 224.0.0.0/4
+              - 240.0.0.0/4
+              {{- range .Values.networkPolicy.egress.extraExcept }}
+              {{- if not (contains ":" .) }}
+              - {{ . | quote }}
+              {{- end }}
+              {{- end }}
+        - ipBlock:
+            cidr: ::/0
+            except:
+              - fc00::/7
+              - fe80::/10
+              - 64:ff9b::/96
+              - 2002::/16
+              - ff00::/8
+              {{- range .Values.networkPolicy.egress.extraExcept }}
+              {{- if contains ":" . }}
+              - {{ . | quote }}
+              {{- end }}
+              {{- end }}
+    {{- end }}
+---
+# ---------------------------------------------------------------- frontend: entrada (ingress e release) e saída (DNS e backend)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "openaiops.fullname" . }}-frontend
+  labels: {{- include "openaiops.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "openaiops.selector" (dict "ctx" . "component" "frontend") | nindent 6 }}
+  policyTypes: [Ingress{{ if not .Values.frontend.backendUrl }}, Egress{{ end }}]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Release.Name | quote }}
+        {{- if $icns }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $icns | quote }}
+        {{- end }}
+        {{- with .Values.networkPolicy.ingress.extraFrom }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      ports:
+        - { port: 3000 }
+  {{- /* Com frontend.backendUrl definido o destino é externo e desconhecido: a saída do frontend não é restringida. */}}
+  {{- if not .Values.frontend.backendUrl }}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.egress.dns.namespace | quote }}
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    {{- with .Values.networkPolicy.egress.dns.cidrs }}
+    # DNS em IP de nó/link-local (NodeLocal DNSCache, ex.: 169.254.20.10/32): fora do namespace do DNS e dentro de 169.254.0.0/16
+    - to:
+        {{- range . }}
+        - ipBlock: { cidr: {{ . | quote }} }
+        {{- end }}
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    {{- end }}
+    - to:
+        - podSelector:
+            matchLabels: {{- include "openaiops.selector" (dict "ctx" . "component" "backend") | nindent 16 }}
+      ports:
+        - { port: 8000 }
+  {{- end }}
+{{- end }}

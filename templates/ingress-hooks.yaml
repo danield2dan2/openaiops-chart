@@ -1,0 +1,31 @@
+{{- if .Values.ingress.hooks.enabled }}
+{{- if not .Values.ingress.hooks.host }}{{ fail "ingress.hooks.enabled exige ingress.hooks.host" }}{{- end }}
+# Expõe SOMENTE /api/hooks: cada hook se autentica pelo próprio segredo. O resto da API e a interface não passam por aqui.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "openaiops.fullname" . }}-hooks
+  labels: {{- include "openaiops.labels" . | nindent 4 }}
+  {{- with .Values.ingress.hooks.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- $class := default .Values.ingress.className .Values.ingress.hooks.className }}
+  {{- if $class }}
+  ingressClassName: {{ $class }}
+  {{- end }}
+  {{- if .Values.ingress.hooks.tls.enabled }}
+  tls:
+    - hosts: [{{ .Values.ingress.hooks.host | quote }}]
+      {{- if .Values.ingress.hooks.tls.secretName }}
+      secretName: {{ .Values.ingress.hooks.tls.secretName }}
+      {{- end }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingress.hooks.host | quote }}
+      http:
+        paths:
+          - path: /api/hooks
+            pathType: Prefix
+            backend: { service: { name: {{ include "openaiops.fullname" . }}-backend, port: { name: http } } }
+{{- end }}

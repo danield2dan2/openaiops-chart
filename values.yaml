@@ -1,0 +1,162 @@
+# Imagens públicas no Docker Hub (danielalmeida2019). Para usar o SEU registry, troque image.*.repository.
+
+image:
+  backend:
+    repository: danielalmeida2019/openaiops-backend   # troque para usar o seu registry
+    tag: ""               # padrão: appVersion do chart
+    digest: ""            # opcional (sha256:...); se preenchido, tem precedência sobre a tag
+    pullPolicy: IfNotPresent
+  frontend:
+    repository: danielalmeida2019/openaiops-frontend  # troque para usar o seu registry
+    tag: ""
+    digest: ""
+    pullPolicy: IfNotPresent
+imagePullSecrets: []      # ex.: [{ name: meu-registry }]
+
+# ------------------------------------------------------------------ segredos
+# SECRET_KEY criptografa API keys e kubeconfigs guardados. PERDER esta chave torna esses segredos ilegíveis.
+#
+# OBRIGATÓRIO (mudança incompatível da 0.5.0): o chart NÃO gera mais a chave-mestra. Informe UMA das duas fontes, senão a
+# renderização falha com mensagem clara. Quem instalou com chave gerada por versões anteriores: ANTES do `helm upgrade`, leia a
+# chave atual e aponte secrets.existingSecret para o Secret que já existe (veja NOTES.txt e o README, "Atualizar").
+secrets:
+  existingSecret: ""      # RECOMENDADO. Secret seu com SECRET_KEY e, se postgres.enabled, POSTGRES_PASSWORD e DATABASE_URL. O chart não cria Secret
+  secretKey: ""           # alternativa: valor explícito (openssl rand -base64 48). Fica no values; prefira existingSecret em GitOps
+  generateForTesting: false  # SÓ USO LOCAL: gera a chave (e a senha do banco) a cada renderização. NÃO serve para GitOps/Argo/Flux nem upgrade
+
+# ------------------------------------------------------------------ banco
+postgres:
+  enabled: true           # Postgres simples dentro do cluster (bom para testes). false = banco externo
+  image:
+    repository: pgvector/pgvector
+    tag: pg16
+    digest: ""            # opcional (sha256:...); se preenchido, tem precedência sobre a tag. Nunca obrigatório
+    pullPolicy: IfNotPresent
+  user: openaiops
+  database: openaiops
+  password: ""            # obrigatório com o banco embutido, salvo secrets.existingSecret (ou generateForTesting, só local)
+  storage:
+    size: 10Gi
+    storageClassName: ""  # vazio = classe padrão do cluster
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: "1", memory: 1Gi }
+
+externalDatabase:         # usado quando postgres.enabled=false
+  existingSecret: ""      # Secret com a chave DATABASE_URL (postgresql+psycopg://usuario:senha@host:5432/banco)
+  url: ""                 # alternativa: o chart cria um Secret com esta URL
+
+# ------------------------------------------------------------------ aplicação
+backend:
+  # Deve ser 1: o semáforo da topologia, o dispatcher do Slack e o atraso de login guardam estado em memória. Valor maior que 1
+  # FAZ A RENDERIZAÇÃO FALHAR até existir estado compartilhado (veja o README, "Limites").
+  replicas: 1
+  # Sondas. startup e readiness usam /api/ready (banco responde E esquema na versão do código); liveness usa /api/health (só o
+  # processo: não olha o banco, para não reiniciar o pod porque o banco caiu). startup dá folga às migrações na subida:
+  # periodSeconds x failureThreshold = 5 s x 60 = 5 min antes de a liveness começar a valer.
+  probes:
+    startup: { periodSeconds: 5, failureThreshold: 60, timeoutSeconds: 3 }
+    readiness: { periodSeconds: 10, failureThreshold: 3, timeoutSeconds: 3 }
+    liveness: { periodSeconds: 20, failureThreshold: 3, timeoutSeconds: 3 }
+  secureCookies: null     # null = true quando ingress.tls.enabled
+  corsOrigins: ""         # vazio = <esquema>://<ingress.host>
+  # URL pública da plataforma (onde /api é alcançável pelo navegador); base do redirect URI do SSO e do OAuth das integrações
+  # (<publicUrl>/api/oauth/<github|bitbucket|slack>/callback). Para OAuth tem de ser HTTPS (http só em localhost).
+  # Vazio: usa https://<ingress.host> (ou http://localhost:3000 sem Ingress, para o port-forward do frontend).
+  publicUrl: ""
+  logging:
+    level: INFO           # DEBUG | INFO | WARNING | ERROR | CRITICAL (DEBUG aumenta muito o volume)
+    format: json          # json = uma linha JSON por evento (para o agente de logs do cluster) | text = legível
+  env: {}                 # variáveis extras, ex.: { MAX_AGENT_STEPS: "10", SESSION_IDLE_MINUTES: "30" }
+  resources:
+    requests: { cpu: 100m, memory: 192Mi }
+    limits: { cpu: "1", memory: 512Mi }
+
+frontend:
+  replicas: 1
+  backendUrl: ""          # vazio = o Service do backend deste release (http://<release>-openaiops-backend:8000)
+  trustForwardedFor: false # true só se o frontend está atrás de ingress/balanceador confiável: o IP real do cliente chega ao backend
+  resources:
+    requests: { cpu: 50m, memory: 96Mi }
+    limits: { cpu: 300m, memory: 256Mi }
+
+# ------------------------------------------------------------------ acesso
+ingress:
+  enabled: false
+  className: ""
+  host: ""                # obrigatório quando enabled. / vai ao frontend e /api ao backend, no mesmo host: não há URL embutida nas imagens.
+  annotations: {}
+  tls:
+    enabled: false
+    secretName: ""        # Secret TLS existente (ou emitido pelo seu cert-manager)
+  # Ingress SEPARADO que expõe somente /api/hooks, para ferramentas de monitoramento (Datadog, New Relic, Alertmanager...)
+  # alcançarem a plataforma enquanto a interface continua privada. Pode ser usado com ou sem o ingress acima.
+  hooks:
+    enabled: false
+    className: ""         # vazio = usa ingress.className
+    host: ""              # obrigatório quando enabled
+    annotations: {}       # ex.: lista de IPs permitidos do SEU ingress controller; sem isso, o endereço fica aberto à internet (protegido só pelo segredo do hook)
+    tls:
+      enabled: false
+      secretName: ""
+
+# ------------------------------------------------------------------ cluster (modo in-cluster)
+serviceAccount:
+  create: true
+  annotations: {}
+rbac:
+  # ClusterRole SOMENTE LEITURA (sem secrets) para a plataforma investigar o PRÓPRIO cluster. Escrita não é concedida aqui:
+  # ações de escrita usam um token separado, cadastrado na tela de Clusters.
+  readOnly: false
+  # Regras do ClusterRole de leitura. É a MESMA lista de READ_RULES (backend/app/adapters/k8s/access.py, usada pelo botão
+  # "Gerar acesso"); um teste de contrato do backend falha se as duas divergirem. Só get/list/watch, nunca `secrets`.
+  # Cobre também o que a tela e a ferramenta de Topologia leem (Ingress, HPA, Jobs, CronJobs, PVC, PV, Endpoints,
+  # EndpointSlices e NetworkPolicy). Ao ampliar, altere os dois lugares.
+  readRules:
+    - apiGroups: [""]
+      resources: ["pods", "pods/log", "events", "nodes", "namespaces", "services", "configmaps", "persistentvolumeclaims", "persistentvolumes", "endpoints"]
+      verbs: ["get", "list", "watch"]
+    - apiGroups: ["apps"]
+      resources: ["deployments", "statefulsets", "daemonsets", "replicasets"]
+      verbs: ["get", "list", "watch"]
+    - apiGroups: ["networking.k8s.io"]
+      resources: ["ingresses", "networkpolicies"]
+      verbs: ["get", "list", "watch"]
+    - apiGroups: ["autoscaling"]
+      resources: ["horizontalpodautoscalers"]
+      verbs: ["get", "list", "watch"]
+    - apiGroups: ["batch"]
+      resources: ["jobs", "cronjobs"]
+      verbs: ["get", "list", "watch"]
+    - apiGroups: ["discovery.k8s.io"]
+      resources: ["endpointslices"]
+      verbs: ["get", "list", "watch"]
+
+networkPolicy:
+  enabled: false          # exige CNI com suporte (Calico, Cilium...). Entrada e saída do backend e do frontend; isola o banco.
+  ingressControllerNamespace: ""   # namespace do seu ingress controller (sem ele o ingress NÃO alcança backend nem frontend)
+  ingress:
+    extraFrom: []         # outros pares autorizados a falar com o backend/frontend, formato de `from` da NetworkPolicy
+  egress:
+    # open-internet (padrão): DNS, banco, API do cluster e a internet pública; faixas privadas (RFC 1918, CGNAT, fc00::/7),
+    #   link-local e metadados de nuvem (169.254.169.254) ficam FORA. Defesa em profundidade ao lado da guarda de SSRF do app.
+    # strict: só DNS, banco, API do cluster e o que estiver em egress.allow (por CIDR: NetworkPolicy não filtra por nome DNS;
+    #   para FQDN use a política do seu CNI, ex.: Cilium toFQDNs ou Calico).
+    mode: open-internet
+    dns:
+      namespace: kube-system           # onde roda o DNS do cluster
+      # NodeLocal DNSCache (ou outro resolvedor em IP de nó/link-local): o pod consulta 169.254.20.10, que NÃO é pod do kube-system e
+      # cai na faixa 169.254.0.0/16 excluída do open-internet; sem liberar aqui a resolução de nomes falha. Porta 53 UDP/TCP.
+      cidrs: []                        # ex.: ["169.254.20.10/32"]
+    clusterApi:
+      # Obrigatório com rbac.readOnly=true: IP(s) do API server, que costuma ser privado. Descubra com:
+      #   kubectl get endpoints kubernetes -n default
+      cidrs: []                        # ex.: ["10.0.12.34/32"]
+      ports: [443, 6443]
+    # Destinos adicionais por CIDR (valem nos dois modos): LLM local, Prometheus/Datadog privados, banco externo, cluster privado.
+    allow: []                          # ex.: [{ cidr: "203.0.113.0/24", ports: [443] }, { cidr: "10.9.0.5/32", ports: [5432] }]
+    extraExcept: []                    # CIDRs a mais para EXCLUIR do open-internet (pod/service CIDR com faixa pública, por exemplo)
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

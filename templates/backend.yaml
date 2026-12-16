@@ -1,0 +1,100 @@
+{{- if gt (int .Values.backend.replicas) 1 }}
+{{- fail "backend.replicas maior que 1 não é suportado: o estado em memória (semáforo e cache da topologia, dispatcher do Slack, atraso de login, fila de alertas) não é compartilhado entre réplicas e o comportamento ficaria incorreto. Use 1 até existir estado compartilhado." }}
+{{- end }}
+{{- $secure := ternary .Values.ingress.tls.enabled .Values.backend.secureCookies (kindIs "invalid" .Values.backend.secureCookies) }}
+{{- $public := .Values.backend.publicUrl | default (ternary (printf "%s://%s" (include "openaiops.scheme" .) .Values.ingress.host) "http://localhost:3000" (ne .Values.ingress.host "")) }}
+{{- $cors := .Values.backend.corsOrigins | default (ternary (printf "%s://%s" (include "openaiops.scheme" .) .Values.ingress.host) "http://localhost:3000" (ne .Values.ingress.host "")) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "openaiops.fullname" . }}-backend
+  labels: {{- include "openaiops.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+spec:
+  replicas: {{ .Values.backend.replicas }}
+  strategy:
+    type: Recreate          # nunca duas instâncias ao mesmo tempo (estado em memória)
+  selector:
+    matchLabels: {{- include "openaiops.selector" (dict "ctx" . "component" "backend") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "openaiops.selector" (dict "ctx" . "component" "backend") | nindent 8 }}
+    spec:
+      {{- if .Values.serviceAccount.create }}
+      serviceAccountName: {{ include "openaiops.fullname" . }}
+      {{- end }}
+      automountServiceAccountToken: {{ .Values.rbac.readOnly }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: backend
+          image: {{ include "openaiops.image" (dict "img" .Values.image.backend "appVersion" .Chart.AppVersion) }}
+          imagePullPolicy: {{ .Values.image.backend.pullPolicy }}
+          ports:
+            - { name: http, containerPort: 8000 }
+          env:
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: {{ include "openaiops.dbSecretName" . }}, key: DATABASE_URL } }
+            - name: SECRET_KEY
+              valueFrom: { secretKeyRef: { name: {{ include "openaiops.secretName" . }}, key: SECRET_KEY } }
+            - { name: CORS_ORIGINS, value: {{ $cors | quote }} }
+            - { name: PUBLIC_URL, value: {{ $public | quote }} }
+            - { name: SECURE_COOKIES, value: {{ $secure | quote }} }
+            - { name: LOG_LEVEL, value: {{ .Values.backend.logging.level | quote }} }
+            - { name: LOG_FORMAT, value: {{ .Values.backend.logging.format | quote }} }
+            {{- range $k, $v := .Values.backend.env }}
+            - { name: {{ $k | quote }}, value: {{ $v | quote }} }
+            {{- end }}
+          # startup/readiness: /api/ready (banco + esquema); liveness: /api/health (só o processo). Tempos em backend.probes.
+          startupProbe:
+            httpGet: { path: /api/ready, port: http }
+            periodSeconds: {{ .Values.backend.probes.startup.periodSeconds }}
+            failureThreshold: {{ .Values.backend.probes.startup.failureThreshold }}
+            timeoutSeconds: {{ .Values.backend.probes.startup.timeoutSeconds }}
+          readinessProbe:
+            httpGet: { path: /api/ready, port: http }
+            periodSeconds: {{ .Values.backend.probes.readiness.periodSeconds }}
+            failureThreshold: {{ .Values.backend.probes.readiness.failureThreshold }}
+            timeoutSeconds: {{ .Values.backend.probes.readiness.timeoutSeconds }}
+          livenessProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: {{ .Values.backend.probes.liveness.periodSeconds }}
+            failureThreshold: {{ .Values.backend.probes.liveness.failureThreshold }}
+            timeoutSeconds: {{ .Values.backend.probes.liveness.timeoutSeconds }}
+          resources: {{- toYaml .Values.backend.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: data, mountPath: /data }
+      volumes:
+        - { name: tmp, emptyDir: { sizeLimit: 128Mi } }
+        - { name: data, emptyDir: { sizeLimit: 64Mi } }   # só a chave gerada se SECRET_KEY faltar; o estado fica no banco
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "openaiops.fullname" . }}-backend
+  labels: {{- include "openaiops.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "openaiops.selector" (dict "ctx" . "component" "backend") | nindent 4 }}
+  ports:
+    - { name: http, port: 8000, targetPort: http }

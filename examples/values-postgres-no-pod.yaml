@@ -1,0 +1,24 @@
+# Teste rápido: Postgres DENTRO do cluster (StatefulSet + PVC), acesso por port-forward.
+#   kubectl create namespace aiops
+#   (antes) Crie o Secret da chave-mestra e da senha do banco (o chart NÃO gera mais a chave; guarde a SECRET_KEY em local seguro):
+#        PGPASS=$(openssl rand -base64 24 | tr -d '/+=')
+#        kubectl -n aiops create secret generic aiops-secrets #          --from-literal=SECRET_KEY="$(openssl rand -base64 48)" --from-literal=POSTGRES_PASSWORD="$PGPASS" #          --from-literal=DATABASE_URL="postgresql+psycopg://openaiops:${PGPASS}@aiops-openaiops-postgres:5432/openaiops"
+#   helm install aiops openaiops/openaiops -n aiops -f values-postgres-no-pod.yaml
+# Acesso (um port-forward só: o frontend repassa /api ao backend):
+#   kubectl -n aiops port-forward svc/aiops-openaiops-frontend 3000:3000      -> http://localhost:3000
+
+image:
+  backend:  { repository: danielalmeida2019/openaiops-backend }    # troque pelo SEU registry; a tag padrão é o appVersion do chart
+  frontend: { repository: danielalmeida2019/openaiops-frontend }
+
+secrets:
+  existingSecret: aiops-secrets   # obrigatório (ou secrets.secretKey + postgres.password). generateForTesting=true só em teste local
+
+postgres:
+  enabled: true
+  storage:
+    size: 10Gi
+    storageClassName: ""      # vazio = StorageClass padrão. Se o cluster não tem padrão, informe uma (ex.: gp3), senão o PVC fica Pending
+
+rbac:
+  readOnly: true              # leitura (sem secrets) do PRÓPRIO cluster; cadastre-o em Clusters com conexão "in_cluster"
