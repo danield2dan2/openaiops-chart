@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenAIOps · Helm chart</title>
+<meta name="description" content="Helm chart do OpenAIOps — plataforma local-first de AIOps: um agente de IA que investiga incidentes de Kubernetes e propõe a correção, com aprovação humana.">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ED145B'/%3E%3Cstop offset='1' stop-color='%23FD7223'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Ctext x='16' y='21.5' text-anchor='middle' font-family='Arial' font-weight='700' font-size='14' fill='white'%3EOA%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0b0d12; --panel: #12161f; --panel-2: #171c27; --line: #232a38; --line-2: #2e3748;
+    --ink: #e8edf5; --soft: #9aa7bd; --pink: #ed145b; --orange: #fd7223; --blue: #5b8def; --ok: #3ddc97;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; color: var(--ink); line-height: 1.55; -webkit-font-smoothing: antialiased;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background:
+      radial-gradient(1100px 560px at 88% -8%, rgba(237,20,91,.18), transparent 60%),
+      radial-gradient(900px 520px at -12% 8%, rgba(253,114,35,.13), transparent 55%),
+      var(--bg);
+  }
+  main { max-width: 960px; margin: 0 auto; padding: 72px 24px 48px; }
+  a { color: #8ab4ff; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  h1, h2, h3 { letter-spacing: -.02em; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: .5rem; font-size: .75rem; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--soft); border: 1px solid var(--line);
+    background: rgba(255,255,255,.03); padding: .35rem .75rem; border-radius: 999px;
+  }
+  .eyebrow i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+  .hero h1 {
+    font-size: clamp(2.6rem, 7vw, 4.2rem); margin: 1.1rem 0 .4rem; line-height: 1.02; font-weight: 800;
+    background: linear-gradient(90deg, #ffffff 30%, #ffb3c7 72%, #ffc59e);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .lede { color: var(--soft); font-size: 1.1rem; max-width: 64ch; margin: .6rem 0 1.4rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: .7rem; margin-bottom: 1.6rem; }
+  .btn {
+    display: inline-flex; align-items: center; gap: .5rem; padding: .65rem 1.05rem; border-radius: 12px;
+    font-weight: 600; font-size: .92rem; color: #fff; text-decoration: none; border: 1px solid transparent;
+    background: linear-gradient(135deg, var(--pink), var(--orange)); transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .btn:hover { text-decoration: none; transform: translateY(-1px); box-shadow: 0 12px 26px -14px rgba(237,20,91,.7); }
+  .btn.ghost { background: var(--panel-2); color: var(--ink); border-color: var(--line-2); }
+  .btn.ghost:hover { box-shadow: 0 12px 26px -16px var(--blue); }
+  ul.meta { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; margin: 0 0 8px; }
+  ul.meta li {
+    font-size: .8rem; color: var(--soft); padding: .3rem .7rem; border-radius: 999px;
+    border: 1px solid var(--line); background: rgba(255,255,255,.02);
+  }
+  ul.meta b { color: var(--ink); font-weight: 600; }
+  section { margin-top: 56px; }
+  section h2 { font-size: 1.45rem; margin: 0 0 .4rem; }
+  .sub { color: var(--soft); margin: 1.1rem 0 .45rem; font-size: .95rem; }
+  .code { position: relative; }
+  .code pre {
+    margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 16px 18px; overflow-x: auto; font-size: 13.5px; line-height: 1.6;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  .code code { color: #d7e0ef; white-space: pre; }
+  .code code .c { color: #7c8aa3; }
+  .copy {
+    position: absolute; top: 10px; right: 10px; cursor: pointer; font: inherit; font-size: .75rem; font-weight: 600;
+    color: var(--soft); background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 8px;
+    padding: .3rem .55rem; transition: color .15s ease, border-color .15s ease;
+  }
+  .copy:hover { color: var(--ink); border-color: var(--blue); }
+  .copy.done { color: var(--ok); border-color: var(--ok); }
+  .hint { color: var(--soft); font-size: .88rem; margin-top: .8rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 14px; }
+  .grid article {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px;
+  }
+  .grid h3 { margin: 0 0 .3rem; font-size: 1rem; }
+  .grid p { margin: 0; color: var(--soft); font-size: .9rem; }
+  ul.versions, ul.links { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; }
+  ul.versions li, ul.links li {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem; padding: 12px 16px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; font-size: .95rem;
+  }
+  ul.versions span { color: var(--soft); font-size: .82rem; }
+  ul.versions li:first-child { border-color: rgba(61,220,151,.45); }
+  ul.versions li:first-child span:last-child { color: var(--ok); }
+  footer {
+    max-width: 960px; margin: 0 auto; padding: 28px 24px 56px; color: var(--soft); font-size: .82rem;
+    border-top: 1px solid var(--line);
+  }
+  @media (max-width: 560px) {
+    main { padding-top: 44px; }
+    .code pre { font-size: 12.5px; }
+    .copy { top: 8px; right: 8px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <p class="eyebrow"><i></i> Helm chart · v0.6.1 · app 0.6.0</p>
+    <h1>OpenAIOps</h1>
+    <p class="lede">
+      Plataforma <strong>local-first</strong> de AIOps: um agente de IA que lê o seu cluster, junta evidências de um incidente
+      e <strong>propõe</strong> a correção. Nada muda no cluster sem a aprovação de uma pessoa — e tudo fica numa trilha de auditoria.
+    </p>
+    <div class="actions">
+      <a class="btn" href="https://github.com/danield2dan2/openaiops-chart">Repositório no GitHub</a>
+      <a class="btn ghost" href="https://github.com/danield2dan2/openaiops-chart/blob/main/README.md">README completo</a>
+      <a class="btn ghost" href="https://github.com/danield2dan2/openaiops-chart/blob/main/values.yaml">values.yaml</a>
+    </div>
+    <ul class="meta">
+      <li><b>Chart</b> openaiops 0.6.1</li>
+      <li><b>App</b> 0.6.0</li>
+      <li><b>Requisitos</b> Kubernetes 1.25+ · Helm 3.14+</li>
+    </ul>
+  </header>
+
+  <section id="instalar">
+    <h2>Instalação rápida</h2>
+    <p class="sub">1) Adicione o repositório Helm:</p>
+    <div class="code">
+<pre><code>helm repo add openaiops https://danield2dan2.github.io/openaiops-chart
+helm repo update
+helm search repo openaiops</code></pre>
+      <button type="button" class="copy" data-copy>Copiar</button>
+    </div>
+
+    <p class="sub">2) Crie o Secret com a chave-mestra e a senha do Postgres (o chart não gera a chave):</p>
+    <div class="code">
+<pre><code>kubectl create namespace aiops
+PGPASS=$(openssl rand -base64 24 | tr -d '/+=')
+kubectl -n aiops create secret generic aiops-secrets \
+  --from-literal=SECRET_KEY="$(openssl rand -base64 48)" \
+  --from-literal=POSTGRES_PASSWORD="$PGPASS" \
+  --from-literal=DATABASE_URL="postgresql+psycopg://openaiops:${PGPASS}@aiops-openaiops-postgres:5432/openaiops"</code></pre>
+      <button type="button" class="copy" data-copy>Copiar</button>
+    </div>
+
+    <p class="sub">3) Instale e abra a interface:</p>
+    <div class="code">
+<pre><code>helm install aiops openaiops/openaiops -n aiops --set secrets.existingSecret=aiops-secrets
+kubectl -n aiops port-forward svc/aiops-openaiops-frontend 3000:3000
+<span class="c"># http://localhost:3000</span></code></pre>
+      <button type="button" class="copy" data-copy>Copiar</button>
+    </div>
+    <p class="hint">
+      Só para teste local (<code>kind</code>/<code>minikube</code>): sem criar Secret, use
+      <code>--set secrets.generateForTesting=true</code> (não serve para GitOps nem upgrade).
+      Para domínio próprio, banco externo e NetworkPolicy, veja os exemplos em
+      <a href="https://github.com/danield2dan2/openaiops-chart/tree/main/examples">examples/</a> e o
+      <a href="https://github.com/danield2dan2/openaiops-chart/blob/main/README.md">README</a>.
+    </p>
+  </section>
+
+  <section id="o-que-sobe">
+    <h2>O que o chart instala</h2>
+    <div class="grid">
+      <article>
+        <h3>backend</h3>
+        <p>API FastAPI (porta 8000) e o agente de IA. Sempre instalado — 1 réplica, por causa do estado em memória.</p>
+      </article>
+      <article>
+        <h3>frontend</h3>
+        <p>Interface web Next.js (porta 3000), que também repassa <code>/api</code> ao backend. Sempre instalado.</p>
+      </article>
+      <article>
+        <h3>postgres</h3>
+        <p>Postgres 16 com pgvector em StatefulSet + PVC. Opcional: dá para usar um banco externo (RDS, Cloud SQL…).</p>
+      </article>
+      <article>
+        <h3>ingress · ingress-hooks</h3>
+        <p>Acesso por domínio com HTTPS e um Ingress separado só para <code>/api/hooks</code> (alertas). Opcionais.</p>
+      </article>
+      <article>
+        <h3>rbac · networkPolicy · serviceAccount</h3>
+        <p>Leitura do próprio cluster (sem <code>secrets</code>), isolamento de rede e identidade do pod. Opcionais.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="versoes">
+    <h2>Versões do chart</h2>
+    <ul class="versions">
+      <li><a href="openaiops-0.6.1.tgz">openaiops-0.6.1.tgz</a> <span>app 0.6.0</span> <span>atual</span></li>
+      <li><a href="openaiops-0.6.0.tgz">openaiops-0.6.0.tgz</a> <span>app 0.6.0</span></li>
+      <li><a href="openaiops-0.3.1.tgz">openaiops-0.3.1.tgz</a> <span>app 0.3.1</span></li>
+      <li><a href="openaiops-0.3.0.tgz">openaiops-0.3.0.tgz</a> <span>app 0.3.0</span></li>
+    </ul>
+    <p class="hint">Índice do repositório Helm: <a href="index.yaml">index.yaml</a></p>
+  </section>
+
+  <section id="links">
+    <h2>Documentação e links</h2>
+    <ul class="links">
+      <li><a href="https://github.com/danield2dan2/openaiops-chart">GitHub · danield2dan2/openaiops-chart</a></li>
+      <li><a href="https://github.com/danield2dan2/openaiops-chart/blob/main/README.md">README — guia completo de instalação e configuração</a></li>
+      <li><a href="https://github.com/danield2dan2/openaiops-chart/blob/main/values.yaml">values.yaml — todas as opções comentadas</a></li>
+      <li><a href="https://github.com/danield2dan2/openaiops-chart/tree/main/examples">examples/ — values prontos (banco externo, ingress TLS, NetworkPolicy…)</a></li>
+      <li><a href="https://github.com/danield2dan2/openaiops-chart/releases">Releases e histórico de versões</a></li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  OpenAIOps · chart Helm open source · página publicada via GitHub Pages · imagens públicas em
+  <code>danielalmeida2019/openaiops-backend</code> e <code>danielalmeida2019/openaiops-frontend</code>
+</footer>
+
+<script>
+  document.querySelectorAll('[data-copy]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = btn.parentElement.querySelector('code').innerText;
+      var done = function () {
+        var old = btn.textContent;
+        btn.textContent = 'Copiado!'; btn.classList.add('done');
+        setTimeout(function () { btn.textContent = old; btn.classList.remove('done'); }, 1600);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallback(text, done); });
+      } else { fallback(text, done); }
+    });
+  });
+  function fallback(text, done) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+</script>
+</body>
+</html>

@@ -359,7 +359,7 @@ Há dois jeitos de oferecer o chart a quem for instalar.
 ### Opção 1: repositório Helm no GitHub Pages (`helm repo add`)
 O repositório `https://github.com/danield2dan2/openaiops-chart` guarda o código do chart na raiz e o repositório Helm (pacote + índice) na pasta `docs/`, que o GitHub Pages serve.
 
-**Uma vez:** crie o repositório `openaiops-chart` no GitHub, suba o conteúdo desta pasta e ative o Pages em *Settings → Pages → Branch: `main`, pasta `/docs`*. O endereço fica `https://danield2dan2.github.io/openaiops-chart`.
+**Uma vez:** crie o repositório `openaiops-chart` no GitHub, suba o conteúdo desta pasta e ative o Pages em *Settings → Pages → Branch: `main`, pasta `/docs`*. O endereço fica `https://danield2dan2.github.io/openaiops-chart` — a raiz mostra uma página de apresentação (`docs/index.html`) com instruções de instalação e links; o Helm ignora esse arquivo.
 
 **A cada versão nova:**
 ```bash
