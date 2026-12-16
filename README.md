@@ -289,7 +289,7 @@ Com `networkPolicy.enabled=true` (exige CNI com suporte, como Calico ou Cilium) 
 ## Acesso ao cluster
 Por padrão o pod **não** recebe token do Kubernetes. Com `rbac.readOnly=true` cria-se um ClusterRole somente leitura (sem `secrets`). Ações de escrita nunca são concedidas pelo chart: usam um token separado, que você cadastra na tela **Clusters**, e cada ação exige aprovação de uma pessoa.
 
-**Tipos lidos (somente `get`, `list`, `watch`)**: pods (e `pods/log`), events, nodes, namespaces, services, configmaps, PVC, PV e endpoints (grupo core); deployments, statefulsets, daemonsets e replicasets (`apps`); ingresses e networkpolicies (`networking.k8s.io`); horizontalpodautoscalers (`autoscaling`); jobs e cronjobs (`batch`); endpointslices (`discovery.k8s.io`). Nunca `secrets`, `*` nem verbos de escrita. A lista vive em `rbac.readRules` e é a mesma de `READ_RULES` no backend (um teste de contrato compara as duas).
+**Tipos lidos (somente `get`, `list`, `watch`)**: pods (e `pods/log`), events, nodes, namespaces, services, configmaps, PVC, PV e endpoints (grupo core); deployments, statefulsets, daemonsets e replicasets (`apps`); ingresses e networkpolicies (`networking.k8s.io`); horizontalpodautoscalers (`autoscaling`); jobs e cronjobs (`batch`); endpointslices (`discovery.k8s.io`). Nunca `secrets`, `*` nem verbos de escrita. A lista completa fica em `rbac.readRules` (em `values.yaml`) e é a mesma usada pelo botão **Gerar acesso** na tela Clusters.
 
 **Reaplicar após atualizar**: quem já usava `rbac.readOnly=true` recebe as permissões novas com `helm upgrade`. Quem conectou clusters com o manifesto do botão **Gerar acesso** deve gerar o manifesto de novo e rodar `kubectl apply -f -`. Sem as permissões novas a **Topologia** continua funcionando, mas mostra um aviso por tipo sem permissão e marca os nós dependentes como "não verificado".
 
@@ -348,7 +348,7 @@ Em vez de colar token, a integração de **GitHub**, **Bitbucket Cloud** ou **Sl
 5. **Reconectar e revogar:** o estado "precisa reconectar" (refresh recusado, autorização removida no provedor ou 401) pede **Reconectar** em Integrações; o usuário revoga a própria conexão e o admin revoga qualquer uma (só revoga, não lê token). Revogar apaga os tokens locais e pede a revogação ao provedor: no GitHub remove a autorização inteira da pessoa para o app; no Bitbucket não há revogação pela API, remova a autorização também lá. Trocar a `SECRET_KEY` (`rotate-key`) mantém as conexões.
 6. O token colado de antes não é apagado ao ligar OAuth (permite voltar); o admin o remove na tela. Datadog e Prometheus seguem só com chave.
 
-Passo a passo completo por provedor, diagnóstico e o roteiro de aceite manual: `docs/runbooks/oauth-integracoes.md` do repositório da aplicação. A tela de Integrações é igual em qualquer instalação; o chart só precisa do `publicUrl` correto.
+A tela de Integrações é igual em qualquer instalação; o chart só precisa do `publicUrl` correto.
 
 ---
 

@@ -18,7 +18,7 @@ imagePullSecrets: []      # ex.: [{ name: meu-registry }]
 #
 # OBRIGATÓRIO (mudança incompatível da 0.5.0): o chart NÃO gera mais a chave-mestra. Informe UMA das duas fontes, senão a
 # renderização falha com mensagem clara. Quem instalou com chave gerada por versões anteriores: ANTES do `helm upgrade`, leia a
-# chave atual e aponte secrets.existingSecret para o Secret que já existe (veja NOTES.txt e o README, "Atualizar").
+# chave atual e aponte secrets.existingSecret para o Secret que já existe (veja NOTES.txt e o README, "Atualizar e desinstalar").
 secrets:
   existingSecret: ""      # RECOMENDADO. Secret seu com SECRET_KEY e, se postgres.enabled, POSTGRES_PASSWORD e DATABASE_URL. O chart não cria Secret
   secretKey: ""           # alternativa: valor explícito (openssl rand -base64 48). Fica no values; prefira existingSecret em GitOps
@@ -108,10 +108,9 @@ rbac:
   # ClusterRole SOMENTE LEITURA (sem secrets) para a plataforma investigar o PRÓPRIO cluster. Escrita não é concedida aqui:
   # ações de escrita usam um token separado, cadastrado na tela de Clusters.
   readOnly: false
-  # Regras do ClusterRole de leitura. É a MESMA lista de READ_RULES (backend/app/adapters/k8s/access.py, usada pelo botão
-  # "Gerar acesso"); um teste de contrato do backend falha se as duas divergirem. Só get/list/watch, nunca `secrets`.
+  # Regras do ClusterRole de leitura (a mesma lista do botão "Gerar acesso" na interface). Só get/list/watch, nunca `secrets`.
   # Cobre também o que a tela e a ferramenta de Topologia leem (Ingress, HPA, Jobs, CronJobs, PVC, PV, Endpoints,
-  # EndpointSlices e NetworkPolicy). Ao ampliar, altere os dois lugares.
+  # EndpointSlices e NetworkPolicy).
   readRules:
     - apiGroups: [""]
       resources: ["pods", "pods/log", "events", "nodes", "namespaces", "services", "configmaps", "persistentvolumeclaims", "persistentvolumes", "endpoints"]

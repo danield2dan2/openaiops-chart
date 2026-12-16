@@ -2,7 +2,7 @@ apiVersion: v2
 name: openaiops
 description: OpenAIOps - plataforma local-first de AIOps (agente de IA que investiga incidentes de Kubernetes). Backend FastAPI, frontend Next.js e Postgres opcional.
 type: application
-version: 0.6.2
+version: 0.6.3
 appVersion: "0.6.0"
 keywords: [aiops, sre, kubernetes, incident-response, llm, observability]
 icon: https://danield2dan2.github.io/openaiops-chart/icon.svg
