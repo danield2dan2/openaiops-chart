@@ -384,11 +384,11 @@ Para automatizar os passos 1 e 2 a cada push, existe a ação [`helm/chart-relea
 ```bash
 helm package .
 echo $GITHUB_TOKEN | helm registry login ghcr.io -u danield2dan2 --password-stdin
-helm push openaiops-0.6.1.tgz oci://ghcr.io/danield2dan2/charts
+helm push openaiops-0.6.2.tgz oci://ghcr.io/danield2dan2/charts
 ```
 Quem for usar (não precisa de `helm repo add`):
 ```bash
-helm install aiops oci://ghcr.io/danield2dan2/charts/openaiops --version 0.6.1 -n aiops --create-namespace -f meus-valores.yaml
+helm install aiops oci://ghcr.io/danield2dan2/charts/openaiops --version 0.6.2 -n aiops --create-namespace -f meus-valores.yaml
 ```
 Deixe o pacote **público** em *Package settings* para quem não tem login.
 
